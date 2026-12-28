@@ -15,10 +15,10 @@ class Each(unittest.TestCase):
     def setUp(self):
         self.s = Story(HERE.parent / "books" / "example")
 
-    def out(self, words):
+    def out(self, words, again=()):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            cmd_each(self.s, words)
+            cmd_each(self.s, words, again)
         return buf.getvalue()
 
     def test_words_are_searched_apart_not_together(self):
@@ -59,6 +59,22 @@ class Each(unittest.TestCase):
 
     def test_same_word_twice_counts_once(self):
         self.assertEqual(self.out(["銅鈴", "銅鈴"]), self.out(["銅鈴"]))
+
+    def test_again_prints_exactly_what_was_left_out(self):
+        texts = lambda out: [x.split("］", 1)[1] for x in out.splitlines() if "］" in x]
+        first, more = texts(self.out(WORDS)), texts(self.out(WORDS, ["老周", "小滿"]))
+        both = [h.text for h in each(self.s, ["老周", "小滿"])[0]]
+        self.assertTrue(more)
+        self.assertEqual(set(more), set(both) - set(first))
+        self.assertEqual(len(more), len(set(more)))
+
+    def test_again_takes_a_word_that_was_not_in_the_list(self):
+        out = self.out(["小滿"], ["銅鈴"])
+        self.assertIn("老周把銅鈴摘下來，遞給賣魚的。", out)
+        self.assertIn("第 1 章 東西：銅鈴", out)
+
+    def test_again_does_not_repeat_the_marks(self):
+        self.assertNotIn("【手標】", self.out(WORDS, ["老周"]))
 
 
 if __name__ == "__main__":

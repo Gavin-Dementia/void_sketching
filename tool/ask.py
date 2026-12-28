@@ -3,6 +3,7 @@
 python ask.py 查 銅鈴               這個名字出現的每一章、每一條設定，附原句
 python ask.py 查 銅鈴 小滿          兩個都有的才列
 python ask.py 查 --各 銅鈴 小滿     各查各的，同一句只印一次，一個詞最多挑 10 句
+python ask.py 查 --各 銅鈴 小滿 --再 小滿     前面印過的不印，只補「小滿」還沒印的
 python ask.py 章 12                 第 12 章是哪一天，前後 15 章的大綱和草稿寫了什麼、人在哪裡
 python ask.py 在哪 12               到第 12 章，手標過的東西各在誰手上
 python ask.py 提案 檔案.txt         要改的東西先寫成幾句話，每一句列出最該對的原句
@@ -165,19 +166,34 @@ def each(s, words):
     return hits, [h for h in hits if h in picked]
 
 
-def cmd_each(s, words):
+def cmd_each(s, words, again=()):
+    """有 again 就只印那幾個詞還沒印過的句子，全部印。印過哪些，用同一串 words 重算。"""
     hits, picked = each(s, words)
+    if again:
+        old = {h.text for h in picked}
+        hits = each(s, again)[0]
+        left = [h for h in hits if h.text not in old]
+        for w in dict.fromkeys(again):
+            n, k = (sum(w in h.words for h in x) for x in (hits, left))
+            print(f"{w}：{n} 句，印過 {n - k} 句，這次印 {k} 句")
+        show_hits(left)
+        marks(s, [s.pattern(w) for w in again if w not in words])
+        return
     for w in dict.fromkeys(words):
         n, k = (sum(w in h.words for h in x) for x in (hits, picked))
         print(f"{w}：{n} 句" + (f"，印 {k} 句" if n else "") + (f"，還有 {n - k} 句沒印" if n > k else ""))
+    show_hits(picked)
+    marks(s, [s.pattern(w) for w in words])
+
+
+def show_hits(hits):
     for layer in ORDER:
-        part = [h for h in picked if h.unit.layer == layer]
+        part = [h for h in hits if h.unit.layer == layer]
         if part:
             print(f"\n【{layer}】")
             for h in part:
                 head = f"（{h.unit.head}）" if h.unit.head and not h.unit.chapter else ""
                 print(f"  {'、'.join(h.places)}{head}［{'、'.join(h.words)}］{h.text}")
-    marks(s, [s.pattern(w) for w in words])
 
 
 def cmd_chapter(s, n, span=15):
@@ -426,12 +442,15 @@ def main():
     ap.add_argument("做什麼", choices=["查", "章", "在哪", "提案", "改"])
     ap.add_argument("什麼", nargs="+")
     ap.add_argument("--各", action="store_true", help="查：每個詞各查各的，不是都有才列")
+    ap.add_argument("--再", nargs="+", default=[], metavar="詞", help="跟「查 --各」一起用：只補這幾個詞還沒印過的句子")
     a = ap.parse_args()
     s, what, x = Story(a.book, a.repo), a.做什麼, a.什麼
     if a.各 and what != "查":
         ap.error("--各 只能跟「查」一起用")
+    if a.再 and not a.各:
+        ap.error("--再 要跟「查 --各」一起用，前面放同一串詞")
     if what == "查" and a.各:
-        cmd_each(s, x)
+        cmd_each(s, x, a.再)
     elif what == "查":
         cmd_find(s, x)
     elif what == "章":
