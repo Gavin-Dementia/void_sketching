@@ -30,6 +30,7 @@ python tool/check.py
 python tool/draw.py
 python tool/test_dates.py
 python tool/test_cards.py
+python tool/test_each.py
 ```
 
 例子的兩題都要擺得出來。手上有真的書，也用 `--book` 跑一次，跟改之前的結果比。

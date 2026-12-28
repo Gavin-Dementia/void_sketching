@@ -2,6 +2,7 @@
 
 python ask.py 查 銅鈴               這個名字出現的每一章、每一條設定，附原句
 python ask.py 查 銅鈴 小滿          兩個都有的才列
+python ask.py 查 --各 銅鈴 小滿     各查各的，同一句只印一次，一個詞最多挑 10 句
 python ask.py 章 12                 第 12 章是哪一天，前後 15 章的大綱和草稿寫了什麼、人在哪裡
 python ask.py 在哪 12               到第 12 章，手標過的東西各在誰手上
 python ask.py 提案 檔案.txt         要改的東西先寫成幾句話，每一句列出最該對的原句
@@ -117,11 +118,66 @@ def cmd_find(s, words):
             print(f"\n【{layer}】{len(part)} 處")
             for u in part:
                 print(show(u, s.quote(u, pats[0])))
-    marks = [l for l in s.links if any(p.search(str(l.get("東西", "") or l.get("人", "") or l.get("埋", ""))) for p in pats)]
-    if marks:
+    marks(s, pats)
+
+
+def marks(s, pats):
+    got = [l for l in s.links if any(p.search(str(l.get("東西", "") or l.get("人", "") or l.get("埋", ""))) for p in pats)]
+    if got:
         print("\n【手標】")
-        for l in marks:
+        for l in got:
             print(f"  第 {l['章']} 章 {' '.join(f'{k}：{l[k]}' for k in ('東西', '人', '埋', '從', '在', '進', '出') if k in l)}")
+
+
+EACH = 10           # 「查 --各」一個詞最多挑幾句
+
+
+class Hit:
+    """一句，和它中了哪幾個詞。一字不差的句子併成一個，出處都留著。"""
+    def __init__(self, unit, text):
+        self.unit, self.text, self.words, self.places = unit, text, [], []
+
+
+def each(s, words):
+    """每個詞各查各的。回傳（全部中的句子, 挑出來要印的），都照層和出現的順序排。"""
+    pats, found = {w: s.pattern(w) for w in words}, {}
+    for u in sorted(s.units, key=lambda u: ORDER.index(u.layer)):
+        for w, p in pats.items():
+            if p.search(u.text):
+                for t in [x.strip() for x in sentences(u.text) if p.search(x)] or [u.text]:
+                    h = found.setdefault(t, Hit(u, t))
+                    if w not in h.words:
+                        h.words.append(w)
+                    if u.where() not in h.places:
+                        h.places.append(u.where())
+    hits = list(found.values())
+    mine = {w: [h for h in hits if w in h.words] for w in pats}
+    picked = set()
+    for w in sorted(mine, key=lambda w: len(mine[w])):          # 少見的詞先挑，才不會被常見的擠掉
+        while True:
+            have = [h for h in mine[w] if h in picked]
+            left = [h for h in mine[w] if h not in picked]
+            if len(have) >= EACH or not left:
+                break
+            turn = Counter(h.unit.layer for h in have)
+            # 標題最後挑；每一層輪流；同一層先挑中了比較多詞的
+            picked.add(min(left, key=lambda h: (h.text.startswith("#"), turn[h.unit.layer], -len(h.words))))
+    return hits, [h for h in hits if h in picked]
+
+
+def cmd_each(s, words):
+    hits, picked = each(s, words)
+    for w in dict.fromkeys(words):
+        n, k = (sum(w in h.words for h in x) for x in (hits, picked))
+        print(f"{w}：{n} 句" + (f"，印 {k} 句" if n else "") + (f"，還有 {n - k} 句沒印" if n > k else ""))
+    for layer in ORDER:
+        part = [h for h in picked if h.unit.layer == layer]
+        if part:
+            print(f"\n【{layer}】")
+            for h in part:
+                head = f"（{h.unit.head}）" if h.unit.head and not h.unit.chapter else ""
+                print(f"  {'、'.join(h.places)}{head}［{'、'.join(h.words)}］{h.text}")
+    marks(s, [s.pattern(w) for w in words])
 
 
 def cmd_chapter(s, n, span=15):
@@ -369,9 +425,14 @@ def main():
     ap = options(__doc__)
     ap.add_argument("做什麼", choices=["查", "章", "在哪", "提案", "改"])
     ap.add_argument("什麼", nargs="+")
+    ap.add_argument("--各", action="store_true", help="查：每個詞各查各的，不是都有才列")
     a = ap.parse_args()
     s, what, x = Story(a.book, a.repo), a.做什麼, a.什麼
-    if what == "查":
+    if a.各 and what != "查":
+        ap.error("--各 只能跟「查」一起用")
+    if what == "查" and a.各:
+        cmd_each(s, x)
+    elif what == "查":
         cmd_find(s, x)
     elif what == "章":
         cmd_chapter(s, int(x[0]))
