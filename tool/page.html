@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__BOOK__：關係圖</title>
+<style>
+:root { color-scheme: light; --page:#f9f9f9; --box:#fff; --ink:#191919; --ink2:#666; --line:#c2c2c2; --hair:#e7e7e7; --pick:#e9f1fc; --mark:#fbe6a2;
+  --k0:#257de0; --k1:#f47230; --k2:#00b894; --k3:#f2a600; --k4:#ee7fac; --k5:#008a17; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --page:#0b0b0b; --box:#191919; --ink:#efefef; --ink2:#a6a6a6; --line:#5a5a5a; --hair:#303030; --pick:#1b2d44; --mark:#5c4708;
+  --k0:#338ced; --k1:#e76624; --k2:#00a888; --k3:#d28e05; --k4:#e24d8b; --k5:#0aac23; } }
+:root[data-theme=dark] { color-scheme: dark; --page:#0b0b0b; --box:#191919; --ink:#efefef; --ink2:#a6a6a6; --line:#5a5a5a; --hair:#303030; --pick:#1b2d44; --mark:#5c4708;
+  --k0:#338ced; --k1:#e76624; --k2:#00a888; --k3:#d28e05; --k4:#e24d8b; --k5:#0aac23; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.65 -apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC","WenQuanYi Zen Hei",sans-serif; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; background:var(--box); border:1px solid var(--line); border-radius:6px; padding:2px 9px; }
+button:focus-visible, input:focus-visible { outline:2px solid var(--k0); outline-offset:1px; }
+#app { display:grid; grid-template-columns:220px minmax(0,1fr) 400px; height:100vh; }
+#list, #read { background:var(--box); overflow:auto; padding:12px; }
+#list { border-right:1px solid var(--hair); }
+#read { border-left:1px solid var(--hair); }
+#q { width:100%; padding:6px 9px; border:1px solid var(--line); border-radius:6px; background:var(--page); }
+h2 { font-size:13px; font-weight:600; color:var(--ink2); margin:14px 0 4px; }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--c); }
+#names button { display:block; width:100%; text-align:left; border:0; padding:2px 6px; background:none; }
+#names button:hover, #names button.on { background:var(--pick); }
+#names small, .chip small { color:var(--ink2); margin-left:4px; }
+#main { position:relative; overflow:auto; padding:12px 18px 40px; }
+#bar { display:flex; gap:6px; align-items:center; margin-bottom:14px; }
+#map { position:relative; display:grid; grid-template-columns:minmax(110px,170px) minmax(120px,200px) minmax(0,1fr); column-gap:56px; align-items:center; }
+#wires { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#wires path { fill:none; stroke:var(--line); }
+#map > div { position:relative; }
+.box { background:var(--box); border:1px solid var(--line); border-radius:8px; padding:7px 10px; }
+#left .chip { display:block; width:100%; text-align:left; margin:5px 0; border-left:4px solid var(--c); }
+#mid .box { border:2px solid var(--c); text-align:center; font-weight:600; font-size:17px; }
+#mid small { display:block; font-weight:400; font-size:13px; color:var(--ink2); }
+#right .box { margin:9px 0; }
+#right b { font-size:13px; }
+#right .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:3px; }
+#right .chip { padding:0 7px; font-size:14px; }
+.chip.on { background:var(--pick); border-color:var(--k0); }
+.q { border-top:1px solid var(--hair); padding:9px 0; }
+.q .at { font-size:13px; color:var(--ink2); overflow-wrap:anywhere; }
+.q p { margin:2px 0; overflow-wrap:anywhere; }
+mark { background:var(--mark); color:inherit; border-radius:2px; }
+.tip { color:var(--ink2); font-size:13px; }
+@media (max-width:1000px) { #app { grid-template-columns:180px minmax(0,1fr); height:auto; } #list { height:100vh; position:sticky; top:0; } #read { grid-column:2; border-left:0; border-top:1px solid var(--line); } #main { overflow:visible; } }
+@media (max-width:700px) {
+  #app { display:block; } #list { position:static; height:auto; border:0; border-bottom:1px solid var(--hair); }
+  #names { display:none; } #list.open #names { display:block; max-height:50vh; overflow:auto; }
+  #main { padding:12px; } #map { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); column-gap:30px; } #mid { grid-column:1/3; margin-bottom:22px; } #left { grid-row:2; align-self:start; } #right { align-self:start; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <nav id="list"><input id="q" placeholder="找名字，或打章號" aria-label="找名字，或打章號"><div id="names"></div></nav>
+  <main id="main">
+    <div id="bar"><button id="back" disabled>上一個</button><button id="theme">換深淺色</button><span class="tip" id="tip"></span></div>
+    <div id="map"><svg id="wires" aria-hidden="true"></svg><div id="left"></div><div id="mid"></div><div id="right"></div></div>
+  </main>
+  <aside id="read" aria-live="polite"></aside>
+</div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent), $ = i => document.getElementById(i);
+const KIND = ["人", "刀", "東西", "地方", "規則", "季節"], [F, LINE, CH, LAY, TEXT, NAMES, REFS, HEAD] = [0, 1, 2, 3, 4, 5, 6, 7];
+const pat = D.names.map(n => new RegExp(n[2], "g")), of = D.names.map(() => []), byCh = {};
+D.units.forEach((u, i) => {
+  u[NAMES].forEach(n => of[n].push(i));
+  (u[CH] ? [u[CH]] : u[REFS]).forEach(c => (byCh[c] ||= []).push(i));
+});
+const color = n => `--c:var(--k${KIND.indexOf(D.names[n][1])})`;
+const esc = t => t.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const chName = c => `第 ${c} 章` + (D.titles[c] ? `〈${D.titles[c]}〉` : "");
+let now = null, past = [];
+
+/* 目前中間那個：{n: 名字} 或 {c: 章號} */
+const inNow = () => now.n != null ? of[now.n] : byCh[now.c] || [];
+function hot(text, ns) {
+  const at = new Uint8Array(text.length);
+  ns.forEach(n => { for (const m of text.matchAll(pat[n])) at.fill(1, m.index, m.index + m[0].length); });
+  let out = "", on = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (at[i] !== on) { out += on ? "</mark>" : "<mark>"; on = at[i]; }
+    out += esc(text[i]);
+  }
+  return out + (on ? "</mark>" : "");
+}
+function clean(t) { return t.replace(/^\|\s*|\s*\|$/g, "").replace(/\s*\|\s*/g, "／").replace(/\*\*|`/g, "").replace(/^(>|-|\d+\.)\s+/, ""); }
+
+function read(title, ids, ns, note) {
+  $("read").innerHTML = `<h2 style="margin-top:0;font-size:15px;color:var(--ink)">${esc(title)}</h2>` + (note || "") +
+    ids.slice(0, 200).map(i => {
+      const u = D.units[i];
+      const at = u[CH] ? chName(u[CH]) : D.files[u[F]] + "，第 " + u[LINE] + " 行" + (u[HEAD] ? "（" + esc(u[HEAD]) + "）" : "");
+      return `<div class="q"><div class="at">${D.layers[u[LAY]]}　${at}</div><p>${hot(clean(u[TEXT]), ns)}</p></div>`;
+    }).join("") + (ids.length > 200 ? `<p class="tip">還有 ${ids.length - 200} 句沒有列出來</p>` : "");
+  $("read").scrollTop = 0;
+}
+
+function hand() {
+  if (now.n == null) return "";
+  const p = pat[now.n], has = t => { p.lastIndex = 0; return t && p.test(t); };
+  const rows = D.links.filter(l => has(l["東西"]) || has(l["人"]) || has(l["埋"]) || has(l["在"]));
+  return rows.length ? `<h2>手標的</h2>` + rows.map(l => `<div class="q"><div class="at">${chName(l["章"])}　${
+    l["東西"] ? esc(l["東西"]) + "，在" + esc(l["在"]) : l["人"] ? esc(l["人"]) + (l["進"] ? "，進" + l["進"] : "，出" + l["出"]) : "埋：" + esc(l["埋"]) + (l["收"] ? "，第 " + l["收"] + " 章收" : "，還沒寫怎麼收")
+  }</div><p>${esc(l["句"])}</p></div>`).join("") + "<h2>自動抓的</h2>" : "";
+}
+
+function show(to, keep) {
+  if (now && !keep) past.push(now);
+  now = to;
+  $("back").disabled = !past.length;
+  const ids = inNow(), me = now.n != null ? [now.n] : [];
+  $("mid").innerHTML = now.n != null
+    ? `<div class="box" style="${color(now.n)}">${D.names[now.n][0]}<small>${D.names[now.n][1]}，${ids.length} 處</small></div>`
+    : `<div class="box" style="--c:var(--ink2)">第 ${now.c} 章<small>${D.titles[now.c] ? "〈" + D.titles[now.c] + "〉" : "還沒寫，約"}${D.dates[now.c] || ""}</small></div>`;
+  /* 左邊：一起出現的名字。越少見的越靠前 */
+  const cnt = {};
+  ids.forEach(i => D.units[i][NAMES].forEach(n => { if (n !== now.n) cnt[n] = (cnt[n] || 0) + 1; }));
+  const top = Object.keys(cnt).map(Number).filter(n => cnt[n] > 1 || ids.length < 30).sort((a, b) => cnt[b] / Math.sqrt(of[b].length) - cnt[a] / Math.sqrt(of[a].length)).slice(0, 12);
+  $("left").innerHTML = "<h2>常一起出現</h2>" + top.map(n => `<button class="chip" data-w="${cnt[n]}" data-n="${n}" style="${color(n)}">${D.names[n][0]}<small>${cnt[n]}</small></button>`).join("");
+  /* 右邊：出現在哪裡，一種檔一格 */
+  const box = {};
+  ids.forEach(i => { const u = D.units[i], k = u[CH] || "f" + u[F]; ((box[u[LAY]] ||= {})[k] ||= []).push(i); });
+  let html = "";
+  if (now.n != null) {
+    const plan = {};
+    ids.forEach(i => { const u = D.units[i]; if (!u[CH]) u[REFS].forEach(c => { if (!D.titles[c]) (plan[c] ||= []).push(i); }); });
+    if (Object.keys(plan).length) box[1.5] = plan;
+  }
+  Object.keys(box).sort((a, b) => a - b).forEach(l => {
+    const ks = Object.keys(box[l]), name = l == 1.5 ? "還沒寫的章，大綱和草稿提到" : D.layers[l];
+    html += `<div class="box" data-w="${ks.length}"><b>${name}</b><div class="chips">` + ks.map(k =>
+      `<button class="chip" data-l="${l}" data-k="${k}" title="${k[0] === "f" ? D.files[k.slice(1)] : chName(+k)}">${k[0] === "f" ? D.files[k.slice(1)].split("/").slice(-2).join("/").replace(".md", "") : k}<small>${box[l][k].length}</small></button>`).join("") + "</div></div>";
+  });
+  $("right").innerHTML = html || "<p class='tip'>沒有</p>";
+  $("left").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    const n = +b.dataset.n;
+    if (b.classList.contains("on")) return show({ n });
+    pick(b); read(`${now.n != null ? D.names[now.n][0] : "第 " + now.c + " 章"}和${D.names[n][0]}`, ids.filter(i => D.units[i][NAMES].includes(n)), [...me, n], `<button onclick="show({n:${n}})">把${D.names[n][0]}放到中間</button>`);
+  });
+  $("right").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    const k = b.dataset.k, c = k[0] === "f" ? 0 : +k;
+    pick(b); read(c ? chName(c) + (D.titles[c] ? "" : "，約" + D.dates[c]) : D.files[k.slice(1)], box[b.dataset.l][k], me, c && c !== now.c ? `<button onclick="show({c:${c}})">把第 ${c} 章放到中間</button>` : "");
+  });
+  document.querySelectorAll("#names button").forEach(b => b.classList.toggle("on", +b.dataset.n === now.n));
+  read(now.n != null ? D.names[now.n][0] : chName(now.c), ids, me, hand());
+  $("tip").textContent = "點一格看原句";
+  $("list").classList.remove("open");
+  history.replaceState(null, "", "#" + (now.n != null ? encodeURIComponent(D.names[now.n][0]) : now.c));
+  wires();
+}
+function pick(b) { document.querySelectorAll(".chip.on").forEach(x => x.classList.remove("on")); b.classList.add("on"); if (innerWidth <= 1000) setTimeout(() => $("read").scrollIntoView({ behavior: "smooth" }), 30); }
+
+function wires() {
+  const m = $("map").getBoundingClientRect(), c = $("mid").firstElementChild.getBoundingClientRect(), small = innerWidth <= 700;
+  let s = "";
+  const w = n => Math.min(5, 1 + Math.log2(+n)).toFixed(1);
+  const line = (x1, y1, x2, y2, k) => { const mid = (x1 + x2) / 2; s += small ? `<path d="M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}" stroke-width="${k}"/>` : `<path d="M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}" stroke-width="${k}"/>`; };
+  const cy = c.top - m.top + c.height / 2;
+  if (small) {
+    for (const id of ["left", "right"]) { const r = $(id).getBoundingClientRect(); line(c.left - m.left + c.width / 2, c.bottom - m.top, r.left - m.left + r.width / 2, r.top - m.top, 1.5); }
+  } else {
+    $("left").querySelectorAll(".chip").forEach(b => { const r = b.getBoundingClientRect(); line(r.right - m.left, r.top - m.top + r.height / 2, c.left - m.left, cy, w(b.dataset.w)); });
+    $("right").querySelectorAll(".box").forEach(b => { const r = b.getBoundingClientRect(); line(c.right - m.left, cy, r.left - m.left, r.top - m.top + r.height / 2, w(b.dataset.w)); });
+  }
+  $("wires").innerHTML = s;
+}
+
+function menu(f = "") {
+  let html = /^\d+$/.test(f) && +f > 0 && +f < D.dates.length ? `<button data-c="${f}">第 ${f} 章<small>${D.dates[f] || ""}</small></button>` : "";
+  KIND.forEach((k, j) => {
+    const ns = D.names.map((n, i) => i).filter(i => D.names[i][1] === k && (!f || new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(D.names[i][0] + D.names[i][2])));
+    if (ns.length) html += `<h2><span class="dot" style="--c:var(--k${j})"></span>${k}</h2>` + ns.map(i => `<button data-n="${i}">${D.names[i][0]}<small>${of[i].length}</small></button>`).join("");
+  });
+  $("names").innerHTML = html || `<p class='tip'>沒有這個名字。章號打 1 到 ${D.dates.length - 1}。</p>`;
+  $("names").querySelectorAll("button").forEach(b => b.onclick = () => show(b.dataset.c ? { c: +b.dataset.c } : { n: +b.dataset.n }));
+}
+$("q").oninput = e => { menu(e.target.value.trim()); $("list").classList.add("open"); };
+$("q").onfocus = () => $("list").classList.add("open");
+$("q").onkeydown = e => { if (e.key === "Enter") $("names").querySelector("button")?.click(); };
+$("back").onclick = () => show(past.pop(), true);
+$("theme").onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; };
+addEventListener("resize", wires);
+menu();
+const h = decodeURIComponent(location.hash.slice(1)), at = D.names.findIndex(n => n[0] === h);
+show(at >= 0 ? { n: at } : /^\d+$/.test(h) ? { c: +h } : { n: 0 });
+document.fonts?.ready.then(wires);
+</script>
+</body>
+</html>
