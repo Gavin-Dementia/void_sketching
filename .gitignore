@@ -5,3 +5,6 @@
 # 產物
 /out/
 __pycache__/
+
+# 自己看的待辦
+/todo.md
