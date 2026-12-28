@@ -117,7 +117,7 @@ function show(to, keep) {
   const ids = inNow(), me = now.n != null ? [now.n] : [];
   $("mid").innerHTML = now.n != null
     ? `<div class="box" style="${color(now.n)}">${D.names[now.n][0]}<small>${D.names[now.n][1]}，${ids.length} 處</small></div>`
-    : `<div class="box" style="--c:var(--ink2)">第 ${now.c} 章<small>${D.titles[now.c] ? "〈" + D.titles[now.c] + "〉" : "還沒寫，約"}${D.dates[now.c] || ""}</small></div>`;
+    : `<div class="box" style="--c:var(--ink2)">第 ${now.c} 章<small>${D.titles[now.c] ? "〈" + D.titles[now.c] + "〉" : "還沒寫，"}${D.dates[now.c] || ""}</small></div>`;
   /* 左邊：一起出現的名字。越少見的越靠前 */
   const cnt = {};
   ids.forEach(i => D.units[i][NAMES].forEach(n => { if (n !== now.n) cnt[n] = (cnt[n] || 0) + 1; }));
@@ -145,7 +145,7 @@ function show(to, keep) {
   });
   $("right").querySelectorAll(".chip").forEach(b => b.onclick = () => {
     const k = b.dataset.k, c = k[0] === "f" ? 0 : +k;
-    pick(b); read(c ? chName(c) + (D.titles[c] ? "" : "，約" + D.dates[c]) : D.files[k.slice(1)], box[b.dataset.l][k], me, c && c !== now.c ? `<button onclick="show({c:${c}})">把第 ${c} 章放到中間</button>` : "");
+    pick(b); read(c ? chName(c) + (D.titles[c] ? "" : "，" + D.dates[c]) : D.files[k.slice(1)], box[b.dataset.l][k], me, c && c !== now.c ? `<button onclick="show({c:${c}})">把第 ${c} 章放到中間</button>` : "");
   });
   document.querySelectorAll("#names button").forEach(b => b.classList.toggle("on", +b.dataset.n === now.n));
   read(now.n != null ? D.names[now.n][0] : chName(now.c), ids, me, hand());

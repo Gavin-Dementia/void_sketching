@@ -47,7 +47,7 @@ class Finder:
         chs = set(chs) | set(s.chapters_in(text))
         names = set(s.names_in(text))
         around = set(s.names_in(context)) - names
-        around |= {s.date(c)[1] for c in chs}             # 章號換成季節，也算這句提到的
+        around |= {s.date(c)[1] for c in chs} - {""}             # 章號換成季節，也算這句提到的
         gq = grams(text)
         out = []
         for u, gu in zip(s.units, self.gr):
@@ -125,8 +125,7 @@ def cmd_find(s, words):
 
 
 def cmd_chapter(s, n, span=15):
-    d, season, full = s.date(n)
-    print(f"第 {n} 章{'〈' + s.title[n] + '〉' if n in s.title else ''}：{'' if n in s.title else '約'}{d}，{season}{'，' + full if full else ''}")
+    print(f"第 {n} 章{'〈' + s.title[n] + '〉' if n in s.title else ''}：{s.when(n)}")
     near = [u for u in s.units if any(abs(c - n) <= span for c in u.chs) and (not u.chapter or u.chapter == n)]
     places = defaultdict(set)
     for u in near:
@@ -224,13 +223,31 @@ def clauses(text):
     return [x.strip() for x in out if len(x.strip("「」。！？ >")) > 3]
 
 
+def cards(s, text):
+    """手寫的兩張表：碰到就整條印，不排名。回傳印過的原句。"""
+    seen, names = [], set(s.names_in(text))
+    rules = [r for r in s.rules if re.search(r["碰到"], text)]
+    if rules:
+        print("\n■ 碰到的規則")
+        for r in rules:
+            print(f"  {r['規則']}（{r['檔']}）\n      {r['句']}")
+            seen.append(("rules.json", r["句"]))
+    who = lambda e: [e["誰"]] if isinstance(e["誰"], str) else e["誰"]
+    events = sorted((e for e in s.events if any(x in names or s.pattern(x).search(text) for x in who(e))), key=lambda e: e["章"])
+    if events:
+        print("\n■ 這些人和東西，前面變過什麼")
+        for e in events:
+            print(f"  第 {e['章']} 章 {'、'.join(who(e))}：{e['變成']}\n      {e['句']}")
+            seen.append(("events.json", e["句"]))
+    return seen
+
+
 def proposal(s, text, k=4, limit=16, fnd=None):
-    """印四塊，回傳印過的每一行，考題用這個算中了沒有。"""
+    """一塊一塊印，回傳印過的每一行，考題用這個算中了沒有。"""
     fnd, seen = fnd or Finder(s), []
     chs, names = s.chapters_in(text), s.names_in(text)
     print("■ 提到的章，那時候前後寫了哪些地方")
     for c in chs:
-        d, season, full = s.date(c)
         near = [u for u in s.units if u.layer in ("大綱", "草稿") and any(abs(x - c) <= 15 for x in u.chs)]
         at = defaultdict(set)
         for u in near:
@@ -238,7 +255,7 @@ def proposal(s, text, k=4, limit=16, fnd=None):
                 if s.kind[x] == "地方":
                     at[x] |= {y for y in u.chs if abs(y - c) <= 15}
         top = sorted(at.items(), key=lambda x: -len(x[1]))[:4]
-        print(f"  第 {c} 章，{d}，{season}{'，' + full if full else ''}。" + "；".join(f"{a}：{'、'.join(map(str, sorted(b)))}" for a, b in top))
+        print(f"  第 {c} 章，{s.when(c)}。" + "；".join(f"{a}：{'、'.join(map(str, sorted(b)))}" for a, b in top))
         if c not in s.title:                              # 還沒寫的章，把最近幾章的草稿也擺出來
             near.sort(key=lambda u: min(abs(x - c) for x in u.chs))
             for u in [u for u in near if any(s.kind[x] == "地方" for x in u.names)][:5]:
@@ -260,6 +277,7 @@ def proposal(s, text, k=4, limit=16, fnd=None):
             for l in hit:
                 print(f"  {l['東西']}：{l['在']}（第 {l['章']} 章起）")
                 seen.append(("links.json", l["東西"]))
+    seen += cards(s, text)
     rare = refs(s, names)
     if rare:
         print("\n■ 少見的名字，全部列出來")

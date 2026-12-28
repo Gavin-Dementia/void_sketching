@@ -28,7 +28,7 @@ def main():
     units = [[fx[u.file], u.line, u.chapter or 0, ORDER.index(u.layer), u.text, [ids[x] for x in u.names],
               [] if u.chapter else u.chs, u.head] for u in s.units if u.names or (u.chs and not u.chapter)]
     data = {"names": [[n["名"], n["類"], n["別名"]] for n in s.nodes], "files": files, "layers": ORDER, "units": units,
-            "links": s.links, "titles": s.title, "dates": [""] + [s.date(c)[0] for c in range(1, s.last + 1)], "book": s.conf["書名"]}
+            "links": s.links, "titles": s.title, "dates": [""] + [s.when(c).split("，")[0] for c in range(1, s.last + 1)], "book": s.conf["書名"]}
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     page = (HERE / "page.html").read_text(encoding="utf-8").replace("__BOOK__", html.escape(s.conf["書名"])).replace("__DATA__", text, 1)
     with open(out, "w", encoding="utf-8") as f:

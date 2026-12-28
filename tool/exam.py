@@ -25,7 +25,7 @@ def main():
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             seen = proposal(s, (s.book / "proposals" / q["提案"]).read_text(encoding="utf-8"), fnd=fnd)
-        shown = list(dict.fromkeys(f"手標：{y}" if x == "links.json" else text[x, y] for x, y in seen))
+        shown = list(dict.fromkeys(f"手標：{y}" if x == "links.json" else y if x in ("rules.json", "events.json") else text[x, y] for x, y in seen))
         want, got = q["要擺出來的句子"], []
         for w in [want] if isinstance(want, str) else want:
             i = next((i for i, t in enumerate(shown, 1) if w in t), None)

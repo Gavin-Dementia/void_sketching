@@ -2,7 +2,7 @@
 
 python check.py --book 書的資料夾
 
-一、手標的原句還在不在。改稿以後不見的，列出最像的一句。
+一、手標、規則卡、變化表的原句還在不在。改稿以後不見的，列出最像的一句。
 二、東西的去處接不接得上：交出去的人手上要先有；兩樣東西不能同一格。
 三、埋了沒收：伏筆表收的那一欄空著或寫「待排」；手標的「埋」還沒有「收」。
 四、人出門的那幾章，名字後面接著動作或說話。
@@ -24,12 +24,12 @@ def source(s, l):
 
 def quotes(s):
     out = []
-    for l in s.links:
+    for l in s.links + s.rules + s.events:
         f, text = source(s, l)
         if l["句"] in text:
             continue
         near = difflib.get_close_matches(l["句"], sentences(text.replace("\n", "")), 1, .3)
-        out.append(f"第 {l['章']} 章「{l['句']}」不見了（{f}）。最像的：{near[0] if near else '沒有'}")
+        out.append(f"{'第 %d 章' % l['章'] if '章' in l else l['規則']}「{l['句']}」不見了（{f}）。最像的：{near[0] if near else '沒有'}")
     return out
 
 

@@ -76,6 +76,7 @@ class Story:
         self.kind = {n["名"]: n["類"] for n in self.nodes}
         self.pats = [(n["名"], re.compile(n["別名"])) for n in self.nodes]
         self.links = load("links.json")
+        self.rules, self.events = (load(n) if (self.book / n).exists() else [] for n in ("rules.json", "events.json"))
         self.files = self._files()
         self.title, self.number = {}, {}
         for n, name, p in re.findall(r"^\| (\d+) \| \[([^\]]*)\]\(([^)]*)\)", self.files.get(c["章序表"], ""), re.M):
@@ -163,27 +164,36 @@ class Story:
         return sorted(pts.items())
 
     def day(self, ch):
+        """從開場算第幾天。最後一個知道日子的章以後，不猜，回傳 None。"""
         a = self._anchors
         for (c1, d1), (c2, d2) in zip(a, a[1:]):
             if c1 <= ch <= c2:
                 return round(d1 + (d2 - d1) * (ch - c1) / (c2 - c1)) if c2 > c1 else d1
-        return a[-1][1] if ch > a[-1][0] else 1
+        return None if ch > a[-1][0] else 1
 
     def _in_year(self, ch):
-        return (self.day(ch) + self.open_day - 2) % 360
+        d = self.day(ch)
+        return None if d is None else (d + self.open_day - 2) % 360
 
     def date(self, ch):
         """（幾月幾日, 季, 那天有什麼）。有什麼寫在 book.json 的「每月」。"""
         y = self._in_year(ch)
+        if y is None:
+            return "日子未定", "", ""
         m, d = y // 30, y % 30 + 1
         name = "初" * (d <= 10) + ("十" if d == 10 else "二十" if d == 20 else "三十" if d == 30 else
                                   NUM[d] if d < 10 else ("十" if d < 20 else "廿") + NUM[d % 10])
         return f"{'正二三四五六七八九十'[m] if m < 10 else '十' + '一二'[m - 10]}月{name}", SEASON[m // 3], self.conf.get("每月", {}).get(str(d), "")
 
+    def when(self, ch):
+        """印出來的日子。還沒寫的章是推算的，前面加「約」。"""
+        got = "，".join(x for x in self.date(ch) if x)
+        return got if ch in self.title or self.day(ch) is None else "約" + got
+
     def chapter_on(self, text, after=0):
         """哪一章是這一天：after 章以後的第一個。"""
         want = day_of(text)
-        return next((c for c in range(after + 1, self.last + 1) if self._in_year(c) + 1 == want), None)
+        return next((c for c in range(after + 1, self.last + 1) if self.day(c) is not None and self._in_year(c) + 1 == want), None)
 
     # ---- 找 ----
     @cached_property
